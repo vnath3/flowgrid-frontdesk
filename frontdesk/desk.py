@@ -74,6 +74,7 @@ class FrontDesk:
     # ---- entry point --------------------------------------------------------
 
     def handle(self, msg: InboundMessage) -> None:
+        log.info("inbound %s from ...%s to number id %s", msg.kind, msg.from_number[-4:], msg.phone_number_id)
         ctx = self.tenants.get(msg.phone_number_id)
         if ctx is None:
             log.warning("message for unknown number id %s", msg.phone_number_id)
@@ -105,6 +106,7 @@ class FrontDesk:
             return
 
         decision = brain.decide(msg.text, t, v, conv, self.llm)
+        log.info("decision for ...%s: %s %s", msg.from_number[-4:], decision.action, decision.reason)
         conv.fields.update(decision.extracted)
         conv.lang = decision.lang
         conv.add("user", msg.text)
@@ -246,6 +248,7 @@ class FrontDesk:
 
     def _template_fallback(self, t: Tenant, res: SendResult) -> None:
         if res.error and WINDOW_ERROR in res.error:
+            log.warning("owner of %s is outside the 24h window; sending template %s", t.id, OWNER_ALERT_TEMPLATE)
             self.wa.send_template(t.owner_whatsapp, OWNER_ALERT_TEMPLATE, "en", [t.business_name])
         else:
             log.error("owner alert failed for %s: %s", t.id, res.error)
