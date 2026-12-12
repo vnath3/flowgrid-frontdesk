@@ -15,7 +15,7 @@
     {"key": "area",
      "ask": {"en": "Which area do you live in?", "hi": "आप किस एरिया में रहते हैं?", "mr": "आपण कोणत्या भागात राहता?"}},
     {"key": "demo_when",
-     "ask": {"en": "When can the student attend a free demo class?", "hi": "विद्यार्थी फ्री डेमो क्लास के लिए कब आ सकता है?", "mr": "विद्यार्थी मोफत डेमो क्लाससाठी कधी येऊ शकेल?"}}
+     "ask": {"en": "When can the student attend a demo class?", "hi": "विद्यार्थी डेमो क्लास के लिए कब आ सकता है?", "mr": "विद्यार्थी डेमो क्लाससाठी कधी येऊ शकेल?"}}
   ],
   "scoring": {
     "signals": [
@@ -31,9 +31,9 @@
   "card_fields": ["parent_name", "student_class", "board", "subjects", "area", "demo_when"],
   "followups": [
     {"key": "no_reply_nudge", "trigger": "no_reply", "after_hours": 20,
-     "message": {"en": "Hi {parent_name}, would you like to book a free demo class this week?",
-                 "hi": "नमस्ते {parent_name}, क्या आप इस हफ्ते फ्री डेमो क्लास बुक करना चाहेंगे?",
-                 "mr": "नमस्कार {parent_name}, या आठवड्यात मोफत डेमो क्लास बुक करायचा आहे का?"}},
+     "message": {"en": "Hi {parent_name}, would you like to book a demo class this week?",
+                 "hi": "नमस्ते {parent_name}, क्या आप इस हफ्ते डेमो क्लास बुक करना चाहेंगे?",
+                 "mr": "नमस्कार {parent_name}, या आठवड्यात डेमो क्लास बुक करायचा आहे का?"}},
     {"key": "after_demo", "trigger": "demo_done", "after_hours": 24,
      "message": {"en": "Hi {parent_name}, how was the demo class? Happy to share batch timings for admission.",
                  "hi": "नमस्ते {parent_name}, डेमो क्लास कैसी रही? एडमिशन के लिए बैच टाइमिंग भेज सकते हैं।",
@@ -41,6 +41,7 @@
   ],
   "hard_rules": [
     "Never state fees, discounts or scholarships unless they are written in this institute's facts or FAQ.",
+    "Never call a demo class or anything else free unless the facts or FAQ say it is free.",
     "Never promise marks, ranks, results or admission to any school or college.",
     "Never share details of other students or parents.",
     "Never claim to be a human. If asked, say you are the institute's assistant and a teacher will call.",
