@@ -1,0 +1,21 @@
+{
+  "id": "demo-broker",
+  "business_name": "Shree Ganesh Properties (demo)",
+  "vertical": "real_estate",
+  "city": "Chhatrapati Sambhajinagar",
+  "owner_name": "Demo Owner",
+  "owner_whatsapp": "910000000000",
+  "languages": ["en", "mr", "hi"],
+  "mode": "shadow",
+  "facts": [
+    "This is a fictional demo business used for testing. No listing here is real.",
+    "Office hours are 10am to 7pm, Monday to Saturday.",
+    "Site visits are by appointment and the owner accompanies every visit."
+  ],
+  "faq": [
+    {"q": "Where is your office?", "a": "Our office is on Jalna Road (demo address). The owner will share the exact location on WhatsApp before your visit."},
+    {"q": "Do you charge buyers a brokerage fee?", "a": "The owner will explain the brokerage terms on a call before any visit."},
+    {"q": "Which areas do you cover?", "a": "Beed Bypass, Jalna Road, Garkheda and Satara Parisar (demo list)."}
+  ],
+  "not_offered": ["home loans", "legal services", "interior design"]
+}

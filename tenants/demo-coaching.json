@@ -1,0 +1,21 @@
+{
+  "id": "demo-coaching",
+  "business_name": "Pragati Tutorials (demo)",
+  "vertical": "coaching",
+  "city": "Chhatrapati Sambhajinagar",
+  "owner_name": "Demo Sir",
+  "owner_whatsapp": "910000000000",
+  "languages": ["en", "mr", "hi"],
+  "mode": "shadow",
+  "facts": [
+    "This is a fictional demo institute used for testing.",
+    "Classes 5 to 10, SSC and CBSE.",
+    "The first demo class is free."
+  ],
+  "faq": [
+    {"q": "What are the batch timings?", "a": "Morning 7-9am and evening 5-7pm, Monday to Saturday (demo timings)."},
+    {"q": "Is the demo class free?", "a": "Yes, the first demo class is free."},
+    {"q": "What is the fee?", "a": "Sir will share the fee structure on a call, as it depends on the class and subjects."}
+  ],
+  "not_offered": ["home tuition", "online classes", "hostel"]
+}
