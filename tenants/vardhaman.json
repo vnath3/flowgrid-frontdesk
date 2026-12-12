@@ -1,5 +1,5 @@
 {
-  "_todo": "Facts confirmed by Vivek on 2026-12-12 (from Rushabh Sir). Still open: owner WhatsApp number for go-live, doubt sessions / extra exam help.",
+  "_todo": "Facts confirmed by Vivek on 2026-12-12 (from Rushabh Sir). Owner number is set in Railway via OWNER_OVERRIDE, not in this public file.",
   "id": "vardhaman",
   "business_name": "Vardhaman Academy",
   "vertical": "coaching",
@@ -24,6 +24,7 @@
     "Parents can book a one-week demo for Rs 199. The demo is not free.",
     "Fees are shared after the demo, once Sir understands the child's current performance.",
     "Test results are shared with parents on WhatsApp as tests happen, including which concepts the child is strong or weak in.",
+    "Doubt sessions are held every Saturday and Sunday.",
     "Admissions are open all year; a child can join at any time."
   ],
   "faq": [
@@ -62,6 +63,10 @@
     {
       "q": "How will I know my child's progress?",
       "a": "Test results are shared with you on WhatsApp as tests happen, including which concepts your child is strong or weak in."
+    },
+    {
+      "q": "Do you have doubt sessions?",
+      "a": "Yes, doubt sessions are held every Saturday and Sunday."
     },
     {
       "q": "When can my child join?",
