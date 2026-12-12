@@ -2,7 +2,7 @@
 
 FlowGridLabs AI front office. A customer messages a business on WhatsApp. The AI answers only from that business's facts and FAQ and asks the screening questions. The owner gets a hot/warm/cold lead card and approves each reply (shadow mode) before it goes out.
 
-Status: v0 built and tested (101 tests). Not deployed yet: see ticket #18 in Notion ("Execution tickets: to first revenue").
+Status: v0 built and tested (108 tests). Not deployed yet: see ticket #18 in Notion ("Execution tickets: to first revenue").
 
 ## How a message flows
 
@@ -11,11 +11,14 @@ Customer ─WhatsApp─► POST /webhook ──► signature check ─► de-dup
                                                                         │
              handoff keyword / media / already handed off ◄─────────────┤
              → fixed safe reply + "please call" card to owner           │
+               with a [Hand back to AI] button                          │
                                                                         ▼
                                                     brain.decide (1 LLM call, forced tool)
                                                     + code guards: prices, promises, "I'm human"
                                                                         │
                                        shadow: owner gets draft [Send] [Edit] [Skip]
+                                               (failed sends are reported; drafts the owner
+                                                missed are re-sent when they next write)
                                        auto:   reply goes to the customer
                                                                         │
                                        lead card to owner (first message, then when hot)

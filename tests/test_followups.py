@@ -57,3 +57,18 @@ def test_window_rule_enforced_in_config():
     data["followups"][0]["after_hours"] = 30
     with pytest.raises(ValidationError, match="24-hour window"):
         Vertical.model_validate(data)
+
+
+def test_shadow_nudge_goes_to_owner_first(make, monkeypatch):
+    from tests.test_desk import OWNER, button_id
+    d, wa = make(SeqLLM(out(name="Rahul")))
+    monkeypatch.setattr("frontdesk.store.time.time", lambda: T0)
+    d.handle(msg("hi, I'm Rahul"))
+    d.handle(msg("Send", frm=OWNER, kind="button", button_id=button_id(wa, "Send")))
+    before = len(wa.to(CUST))
+    assert run_followups(d, now=at(22.5)) == [("demo-broker", CUST, "no_reply_nudge")]
+    assert len(wa.to(CUST)) == before                           # not sent yet
+    assert "Follow-up for Rahul" in wa.to(OWNER)[-1][2]
+    d.handle(msg("Send", frm=OWNER, kind="button", button_id=button_id(wa, "Send")))
+    assert "Rahul" in wa.to(CUST)[-1][2]
+    assert run_followups(d, now=at(23)) == []                   # never twice

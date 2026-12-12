@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE TABLE IF NOT EXISTS pending (
   id TEXT PRIMARY KEY, tenant_id TEXT, customer TEXT, reply TEXT, lang TEXT,
-  reply_to TEXT, status TEXT, created_at REAL, decided_at REAL
+  reply_to TEXT, status TEXT, created_at REAL, decided_at REAL,
+  note TEXT NOT NULL DEFAULT '', owner_seen INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS followups_sent (
   tenant_id TEXT, customer TEXT, key TEXT, at REAL,
@@ -49,7 +50,8 @@ class Pending:
     reply: str
     lang: str
     reply_to: str | None
-    status: str          # waiting | sent | edited | rejected
+    status: str          # waiting | sent | edited | rejected | failed
+    note: str = ""       # what the owner sees above the draft (what the customer said, or "Follow-up")
 
 
 class Store:
@@ -58,6 +60,11 @@ class Store:
         self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        for col, ddl in (("note", "TEXT NOT NULL DEFAULT ''"), ("owner_seen", "INTEGER NOT NULL DEFAULT 1")):
+            try:   # databases created before these columns existed
+                self.db.execute(f"ALTER TABLE pending ADD COLUMN {col} {ddl}")
+            except sqlite3.OperationalError:
+                pass
 
     # conversations
     def load(self, tenant_id: str, customer: str) -> tuple[Conversation, dict]:
@@ -89,18 +96,39 @@ class Store:
                             (tenant_id, customer, direction, body, json.dumps(meta or {}, ensure_ascii=False), time.time()))
 
     # shadow-mode queue
-    def add_pending(self, tenant_id: str, customer: str, reply: str, lang: str, reply_to: str | None) -> Pending:
+    def add_pending(self, tenant_id: str, customer: str, reply: str, lang: str, reply_to: str | None,
+                    note: str = "") -> Pending:
         pid = uuid.uuid4().hex[:10]
         with self._lock, self.db:
-            self.db.execute("INSERT INTO pending VALUES (?,?,?,?,?,?,?,?,NULL)",
-                            (pid, tenant_id, customer, reply, lang, reply_to, "waiting", time.time()))
-        return Pending(pid, tenant_id, customer, reply, lang, reply_to, "waiting")
+            self.db.execute(
+                "INSERT INTO pending (id, tenant_id, customer, reply, lang, reply_to, status, created_at, note)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
+                (pid, tenant_id, customer, reply, lang, reply_to, "waiting", time.time(), note))
+        return Pending(pid, tenant_id, customer, reply, lang, reply_to, "waiting", note)
+
+    @staticmethod
+    def _pending(r: sqlite3.Row) -> Pending:
+        return Pending(r["id"], r["tenant_id"], r["customer"], r["reply"], r["lang"], r["reply_to"], r["status"],
+                       r["note"])
 
     def get_pending(self, pid: str) -> Pending | None:
         r = self.db.execute("SELECT * FROM pending WHERE id=?", (pid,)).fetchone()
-        if r is None:
-            return None
-        return Pending(r["id"], r["tenant_id"], r["customer"], r["reply"], r["lang"], r["reply_to"], r["status"])
+        return None if r is None else self._pending(r)
+
+    def set_owner_seen(self, pid: str, seen: bool) -> None:
+        with self._lock, self.db:
+            self.db.execute("UPDATE pending SET owner_seen=? WHERE id=?", (int(seen), pid))
+
+    def unseen_waiting(self, tenant_id: str, limit: int = 5) -> list[Pending]:
+        """Drafts still waiting whose buttons never reached the owner (owner was outside the 24h window)."""
+        rows = self.db.execute(
+            "SELECT * FROM pending WHERE tenant_id=? AND status='waiting' AND owner_seen=0 ORDER BY created_at LIMIT ?",
+            (tenant_id, limit)).fetchall()
+        return [self._pending(r) for r in rows]
+
+    def mark_failed(self, pid: str) -> None:
+        with self._lock, self.db:
+            self.db.execute("UPDATE pending SET status='failed' WHERE id=?", (pid,))
 
     def decide_pending(self, pid: str, status: str, reply: str | None = None) -> bool:
         """Atomically move waiting -> status. False if already decided (double tap)."""
@@ -111,9 +139,9 @@ class Store:
             return cur.rowcount == 1
 
     def oldest_waiting(self, tenant_id: str) -> Pending | None:
-        r = self.db.execute("SELECT id FROM pending WHERE tenant_id=? AND status='waiting' ORDER BY created_at LIMIT 1",
+        r = self.db.execute("SELECT * FROM pending WHERE tenant_id=? AND status='waiting' ORDER BY created_at LIMIT 1",
                             (tenant_id,)).fetchone()
-        return self.get_pending(r["id"]) if r else None
+        return self._pending(r) if r else None
 
     # follow-ups
     def followup_once(self, tenant_id: str, customer: str, key: str) -> bool:
