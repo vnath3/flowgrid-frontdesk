@@ -32,11 +32,14 @@ def create_app(
     deduper: Deduper | None = None,
     cron: Callable[[], list] | None = None,
     cron_token: str | None = None,
+    missed_call: Callable[[dict], str] | None = None,
+    missed_call_key: str | None = None,
 ) -> FastAPI:
     verify_token = verify_token if verify_token is not None else os.environ.get("WA_VERIFY_TOKEN", "")
     app_secret = app_secret if app_secret is not None else os.environ.get("WA_APP_SECRET", "")
     dedupe = deduper or Deduper()
     cron_token = cron_token if cron_token is not None else os.environ.get("CRON_TOKEN", "")
+    missed_call_key = missed_call_key if missed_call_key is not None else os.environ.get("MISSED_CALL_KEY", "")
     app = FastAPI(title="FlowGridLabs front desk", docs_url=None, redoc_url=None)
 
     @app.get("/health")
@@ -73,7 +76,29 @@ def create_app(
         sent = cron()
         return Response(content=json.dumps({"sent": len(sent)}), media_type="application/json")
 
+    @app.api_route("/missed-call", methods=["GET", "POST"])
+    async def missed(request: Request, background: BackgroundTasks) -> Response:
+        # Exotel Passthru (async): GET with query params. Some providers POST a form.
+        params = dict(request.query_params)
+        given = params.pop("key", "")
+        if missed_call is None or not missed_call_key or not hmac.compare_digest(given, missed_call_key):
+            return Response(status_code=403)
+        if request.method == "POST":
+            try:
+                params.update({k: str(v) for k, v in (await request.form()).items()})
+            except Exception:
+                pass
+        background.add_task(_safe_call, missed_call, params)
+        return Response(status_code=200)
+
     return app
+
+
+def _safe_call(fn: Callable[[dict], str], params: dict) -> None:
+    try:
+        log.info("missed call: %s", fn(params))
+    except Exception:
+        log.exception("missed-call handler failed")
 
 
 def _safe(handler: Handler, msg: InboundMessage) -> None:
