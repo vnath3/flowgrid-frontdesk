@@ -30,3 +30,16 @@ def test_followup_once(tmp_path):
     s = Store(tmp_path / "s.db")
     assert s.followup_once("t", "c", "no_reply_nudge")
     assert not s.followup_once("t", "c", "no_reply_nudge")
+
+
+def test_old_database_is_migrated(tmp_path):
+    import sqlite3
+    path = tmp_path / "old.db"
+    db = sqlite3.connect(path)
+    db.executescript("""CREATE TABLE pending (id TEXT PRIMARY KEY, tenant_id TEXT, customer TEXT, reply TEXT,
+        lang TEXT, reply_to TEXT, status TEXT, created_at REAL, decided_at REAL);
+        INSERT INTO pending VALUES ('p1','t','c','hi','en',NULL,'waiting',1,NULL);""")
+    db.commit(); db.close()
+    s = Store(path)
+    assert s.get_pending("p1").note == ""
+    assert s.unseen_waiting("t") == []          # old drafts count as seen

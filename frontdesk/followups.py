@@ -6,6 +6,8 @@ vertical's `after_hours` have passed. Rules:
   * never to a handed-off lead (the owner is handling it)
   * only inside WhatsApp's 24-hour window (free-form messages fail after it)
   * never during quiet hours (9pm-9am IST): run the job hourly and it catches up
+  * shadow mode: the nudge goes to the owner as a draft (Send / Edit / Skip), like
+    every other reply; auto mode sends it straight to the customer
 Triggers that need an owner action (visit_done / demo_done) are not wired yet.
 """
 from __future__ import annotations
@@ -27,7 +29,7 @@ def quiet(now: float) -> bool:
 
 
 def run_followups(desk: FrontDesk, now: float | None = None) -> list[tuple[str, str, str]]:
-    """Send due follow-ups. Returns (tenant_id, customer, followup_key) for each sent."""
+    """Send (auto) or propose (shadow) due follow-ups. Returns (tenant_id, customer, followup_key) for each."""
     now = time.time() if now is None else now
     if quiet(now):
         return []
@@ -56,9 +58,12 @@ def run_followups(desk: FrontDesk, now: float | None = None) -> list[tuple[str, 
                 name = fields.get("name") or fields.get("parent_name") or ""
                 text = f.message[lang].replace("{name}", name).replace("{parent_name}", name)
                 text = " ".join(text.replace(" ,", ",").split())
-                desk._send_customer(t, row["customer"], text, None)
-                conv, _ = desk.store.load(t.id, row["customer"])
-                conv.add("assistant", text)
-                desk.store.save(conv)
+                if t.mode == "auto":
+                    if not desk._deliver(t, row["customer"], text, None).ok:
+                        continue
+                else:
+                    who = name or f"+{row['customer']}"
+                    desk.propose(t, row["customer"], text, lang, None,
+                                 note=f"🔔 Follow-up for {who} (no reply for {int(silent_for // 3600)}h)")
                 sent.append((t.id, row["customer"], f.key))
     return sent

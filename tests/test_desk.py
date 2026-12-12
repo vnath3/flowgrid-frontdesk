@@ -130,7 +130,7 @@ def test_handoff_replies_safely_and_alerts_owner(make):
     desk, wa = make(SeqLLM())
     desk.handle(msg("Can I get a discount?"))
     assert "will call you" in wa.to(CUST)[-1][2]
-    assert any("Needs you" in s[2] for s in wa.to(OWNER) if s[0] == "text")
+    assert any("Needs you" in s[2] for s in wa.to(OWNER) if s[0] == "buttons")
     desk.handle(msg("hello?"))                       # after handoff: forwarded, no AI
     assert "hello?" in wa.to(OWNER)[-1][2]
     assert len(wa.to(CUST)) == 1
@@ -174,3 +174,73 @@ def test_state_survives_restart(make, tmp_path):
     fresh = Store(tmp_path / "t.db")
     conv, _ = fresh.load(T.id, CUST)
     assert conv.fields["requirement"] == "plot" and len(conv.history) == 2
+
+
+# ---- owner loop fixes ----------------------------------------------------------------------
+
+class CustFailWA(FakeWA):
+    """Customer sends fail with WhatsApp's 24-hour-window error."""
+    def _res(self, to):
+        if to == CUST:
+            return SendResult(ok=False, error="131047: Re-engagement message")
+        return super()._res(to)
+
+
+def test_failed_send_is_reported_not_confirmed(make):
+    desk, wa = make(SeqLLM(out()), wa=CustFailWA())
+    desk.handle(msg("hi"))
+    bid = button_id(wa, "Send")
+    desk.handle(msg("Send", frm=OWNER, kind="button", button_id=bid))
+    last = wa.to(OWNER)[-1][2]
+    assert last.startswith("❌ Not sent") and "24 hours" in last
+    assert not any(s[2] == "✅ Sent." for s in wa.to(OWNER) if s[0] == "text")
+    assert desk.store.get_pending(bid.split(":")[1]).status == "failed"
+    conv, _ = desk.store.load(T.id, CUST)
+    assert [h["role"] for h in conv.history] == ["user"]        # failed reply not recorded as said
+
+
+def test_drafts_resent_when_owner_returns(make):
+    wa = FakeWA(fail_owner_with="131047: Re-engagement message")
+    desk, _ = make(SeqLLM(out()), wa=wa)
+    desk.handle(msg("hi"))                                     # owner outside window: template only
+    assert any(s[0] == "template" for s in wa.sent)
+    wa.fail = None                                             # owner opens WhatsApp and writes
+    desk.handle(msg("ok", frm=OWNER))
+    assert button_id(wa, "Send") is not None
+    desk.handle(msg("Send", frm=OWNER, kind="button", button_id=button_id(wa, "Send")))
+    assert wa.to(CUST)[-1][2] == "Which area do you prefer?"
+    n = len(wa.sent)
+    desk.handle(msg("thanks", frm=OWNER))                      # nothing left to re-send
+    assert len(wa.sent) == n
+
+
+def test_owner_hands_lead_back_to_ai(make):
+    desk, wa = make(SeqLLM(out("Sure, which area?")), mode="auto")
+    desk.handle(msg("Can I get a discount?"))
+    assert desk.store.load(T.id, CUST)[0].handed_off
+    desk.handle(msg("Hand back to AI", frm=OWNER, kind="button", button_id=button_id(wa, "Hand back to AI")))
+    assert not desk.store.load(T.id, CUST)[0].handed_off
+    assert "answering" in wa.to(OWNER)[-1][2]
+    desk.handle(msg("ok, show me flats"))
+    assert wa.to(CUST)[-1][2] == "Sure, which area?"
+
+
+def test_edit_expires(make):
+    desk, wa = make(SeqLLM(out()))
+    now = [1000.0]
+    desk.clock = lambda: now[0]
+    desk.handle(msg("hi"))
+    desk.handle(msg("Edit", frm=OWNER, kind="button", button_id=button_id(wa, "Edit")))
+    now[0] += 11 * 60
+    desk.handle(msg("note to self: call Rahul", frm=OWNER))
+    assert wa.to(CUST) == []
+    assert desk.store.get_pending(button_id(wa, "Edit").split(":")[1]).status == "waiting"
+
+
+def test_edit_only_catches_one_message(make):
+    desk, wa = make(SeqLLM(out()))
+    desk.handle(msg("hi"))
+    desk.handle(msg("Edit", frm=OWNER, kind="button", button_id=button_id(wa, "Edit")))
+    desk.handle(msg("Namaste!", frm=OWNER))
+    desk.handle(msg("unrelated", frm=OWNER))
+    assert [s[2] for s in wa.to(CUST)] == ["Namaste!"]
