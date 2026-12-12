@@ -14,7 +14,11 @@ Owner flow (messages from tenant.owner_whatsapp)
   [Edit] -> the owner's next text message (within EDIT_TTL_SECONDS) replaces the draft and is sent
   [Skip] -> nothing is sent; the owner handles it
   [Hand back to AI] (on a handoff card) -> the AI answers that customer again
+  "forget <number>" -> everything stored about that customer is deleted
   any other message -> drafts that never reached the owner are sent again
+
+Customers who send STOP (or बंद) have their data deleted and get one confirmation;
+missed-call templates are not sent to them. START, or any later message, opts them back in.
 
 Owner alerts are business-initiated messages: outside WhatsApp's 24-hour window
 they fail (error 131047). Then the desk falls back to the approved utility
@@ -26,6 +30,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass, field
 
@@ -33,6 +38,7 @@ from frontdesk import brain
 from frontdesk.config import Tenant, Vertical, load_tenant
 from frontdesk.inbound import InboundMessage
 from frontdesk.leads import lead_card, score
+from frontdesk.phone import normalize_in
 from frontdesk.store import SheetsMirror, Store
 from frontdesk.whatsapp import SendResult
 
@@ -43,6 +49,15 @@ PREVIEW_MAX = 700
 HEAT_RANK = {"cold": 1, "warm": 1, "hot": 2}
 EDIT_TTL_SECONDS = 10 * 60
 WINDOW_ERROR = "131047"
+
+STOP_WORDS = {"stop", "unsubscribe", "stop messages", "बंद", "बंद करो", "बंद करा"}
+START_WORDS = {"start", "subscribe"}
+STOP_REPLY = {
+    "en": "You won't get any more messages from {biz}, and your details have been deleted. Reply START to chat again.",
+    "hi": "{biz} से अब आपको कोई संदेश नहीं आएगा, और आपकी जानकारी हटा दी गई है। फिर से बात करने के लिए START लिखें।",
+    "mr": "{biz} कडून आता आपल्याला कोणताही संदेश येणार नाही, आणि आपली माहिती हटवली आहे. पुन्हा बोलण्यासाठी START लिहा.",
+}
+FORGET_RE = re.compile(r"^\s*(forget|delete)\s+(\+?[\d\s-]{10,16})\s*$", re.IGNORECASE)
 
 MEDIA_NOTE = "Sent a voice note / photo / file. Please listen and reply yourself."
 
@@ -88,6 +103,15 @@ class FrontDesk:
 
     def _customer(self, ctx: TenantCtx, msg: InboundMessage) -> None:
         t, v = ctx.tenant, ctx.vertical
+        word = msg.text.strip().lower().strip(".!")
+        if msg.kind == "text" and word in STOP_WORDS:
+            self._stop(t, msg)
+            return
+        if self.store.opt_in(t.id, msg.from_number):
+            log.info("...%s opted back in", msg.from_number[-4:])
+            if word in START_WORDS:
+                self._send_customer(t, msg.from_number, f"Welcome back to {t.business_name}! How can we help?", None)
+                return
         self.store.log(t.id, msg.from_number, "in", msg.text, {"kind": msg.kind, "id": msg.message_id})
         self.wa.mark_read(msg.message_id)
         conv, meta = self.store.load(t.id, msg.from_number)
@@ -106,7 +130,9 @@ class FrontDesk:
             return
 
         decision = brain.decide(msg.text, t, v, conv, self.llm)
-        log.info("decision for ...%s: %s %s", msg.from_number[-4:], decision.action, decision.reason)
+        # The reason text can quote what the customer said, so only its category is logged.
+        log.info("decision for ...%s: %s %s", msg.from_number[-4:], decision.action,
+                 decision.reason.split(":", 1)[0] if decision.action == "handoff" else "")
         conv.fields.update(decision.extracted)
         conv.lang = decision.lang
         conv.add("user", msg.text)
@@ -166,6 +192,11 @@ class FrontDesk:
                                         "Your next message goes to the customer as is.")
             return
 
+        m = FORGET_RE.match(msg.text or "") if msg.kind == "text" else None
+        if m:
+            self._forget(t, m.group(2))
+            return
+
         pending_edit = self.editing.pop(t.id, None)
         if msg.kind == "text" and pending_edit and self.clock() - pending_edit[1] <= EDIT_TTL_SECONDS:
             p = self.store.get_pending(pending_edit[0])
@@ -174,6 +205,27 @@ class FrontDesk:
             return
         # Any other owner message opens the 24-hour window: re-send drafts that never reached them.
         self._resend_unseen(t)
+
+    def _stop(self, t: Tenant, msg: InboundMessage) -> None:
+        conv, _ = self.store.load(t.id, msg.from_number)
+        lang = conv.lang if conv.lang in STOP_REPLY else brain.detect_lang(msg.text)
+        self.store.opt_out(t.id, msg.from_number)
+        self.wa.send_text(msg.from_number, STOP_REPLY.get(lang, STOP_REPLY["en"]).format(biz=t.business_name))
+        self._alert_owner(t, f"🚫 +{msg.from_number} sent STOP. Their details were deleted and they won't get "
+                             "follow-ups or missed-call messages. Please don't message them unless they write again.")
+        log.info("...%s opted out", msg.from_number[-4:])
+
+    def _forget(self, t: Tenant, raw_number: str) -> None:
+        number = normalize_in(raw_number)
+        if number is None:
+            self._owner_text(t, "⚠️ Couldn't read that number. Send: forget 91XXXXXXXXXX")
+            return
+        n = self.store.forget(t.id, number)
+        if n:
+            self._owner_text(t, f"🗑️ Deleted everything stored about +{number}. If they message again, they start fresh.")
+        else:
+            self._owner_text(t, f"Nothing was stored about +{number}.")
+        log.info("owner of %s asked to forget ...%s (%d rows)", t.id, number[-4:], n)
 
     def _resume(self, t: Tenant, customer: str) -> None:
         conv, _ = self.store.load(t.id, customer)

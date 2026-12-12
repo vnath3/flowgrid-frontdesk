@@ -21,7 +21,7 @@ log = logging.getLogger("frontdesk")
 Handler = Callable[[InboundMessage], None]
 
 
-def _noop(msg: InboundMessage) -> None:
+    log.info("inbound %s from ...%s (no handler)", msg.kind, msg.from_number[-4:])
     log.info("inbound %s from %s: %s", msg.kind, msg.from_number[-4:], msg.text[:60])
 
 

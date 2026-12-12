@@ -7,7 +7,8 @@ Environment:
   ANTHROPIC_API_KEY, FRONTDESK_MODEL         the brain
   FRONTDESK_DB      SQLite path on a persistent disk
   SHEETS_WEBAPP_URL, SHEETS_TOKEN            optional Google Sheet mirror
-  CRON_TOKEN        protects POST /cron/followups
+  CRON_TOKEN        protects POST /cron/followups (hourly: follow-ups + data retention)
+  RETENTION_DAYS    delete messages, drafts and idle conversations older than this (default 90)
   MISSED_CALL_KEY   secret in the missed-call URL (/missed-call?key=...)
   MISSED_CALL_MAP   "<virtual number>:<tenant_id>,..." (Exotel ExoPhone -> client)
   OWNER_OVERRIDE    "<tenant_id>:91XXXXXXXXXX,..." replaces a tenant's owner number, e.g. to
@@ -75,7 +76,16 @@ def build_app():
     apply_owner_overrides(desk, os.environ.get("OWNER_OVERRIDE", ""))
     apply_mode_overrides(desk, os.environ.get("MODE_OVERRIDE", ""))
     missed = MissedCallHandler(desk, parse_tenant_map(os.environ.get("MISSED_CALL_MAP", "")))
-    return create_app(handler=desk.handle, cron=lambda: run_followups(desk), missed_call=missed.handle)
+    retention_days = float(os.environ.get("RETENTION_DAYS", "90"))
+
+    def cron() -> list:
+        sent = run_followups(desk)
+        purged = desk.store.purge_older_than(retention_days)
+        if any(purged.values()):
+            logging.getLogger("frontdesk").info("retention: deleted %s", purged)
+        return sent
+
+    return create_app(handler=desk.handle, cron=cron, missed_call=missed.handle)
 
 
 app = build_app() if os.environ.get("FRONTDESK_AUTOSTART", "1") == "1" else None
