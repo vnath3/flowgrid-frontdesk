@@ -1,28 +1,77 @@
 {
-  "_todo": "DRAFT from the public website (va-academy.netlify.app). Vivek to confirm with Rushabh Sir: owner WhatsApp number, batch timings, address line, and whether fees may be quoted. Stays in shadow mode.",
+  "_todo": "Facts confirmed by Vivek on 2026-12-12 (from Rushabh Sir). Still open: owner WhatsApp number for go-live, doubt sessions / extra exam help.",
   "id": "vardhaman",
   "business_name": "Vardhaman Academy",
   "vertical": "coaching",
   "city": "Chhatrapati Sambhajinagar",
   "owner_name": "Rushabh Sir",
   "owner_whatsapp": "918830499339",
-  "languages": ["en", "mr", "hi"],
+  "languages": [
+    "en",
+    "mr",
+    "hi"
+  ],
   "mode": "shadow",
   "facts": [
     "Vardhaman Academy offers small-batch tuition for Classes 1 to 10.",
     "Boards: CBSE, SSC (Maharashtra State Board) and ICSE.",
+    "All subjects are taught, with special focus on Maths and English.",
     "Teaching is in English and Marathi.",
-    "Located in Bansilal Nagar, Chhatrapati Sambhajinagar.",
+    "Batches are small: at most 10 students.",
+    "Batches run between 2 PM and 8 PM; the slot is set around the child's school timing. Students can also come at other times within that window, as their subject teacher tells them.",
+    "Located in Bansilal Nagar, Chhatrapati Sambhajinagar, beside Jagruti English School.",
     "Rushabh Sir teaches, with a focus on understanding, confidence and the freedom to ask questions.",
-    "Parents can book a demo class before joining."
+    "Parents can book a one-week demo for Rs 199. The demo is not free.",
+    "Fees are shared after the demo, once Sir understands the child's current performance.",
+    "Test results are shared with parents on WhatsApp as tests happen, including which concepts the child is strong or weak in.",
+    "Admissions are open all year; a child can join at any time."
   ],
   "faq": [
-    {"q": "Which classes and boards do you teach?", "a": "Classes 1 to 10, for CBSE, SSC (State Board) and ICSE."},
-    {"q": "Which language do you teach in?", "a": "English and Marathi."},
-    {"q": "Where is the academy?", "a": "Bansilal Nagar, Chhatrapati Sambhajinagar. Sir will share the exact location on WhatsApp."},
-    {"q": "Can my child attend a demo class?", "a": "Yes. Share the class and board, and Sir will confirm a demo class time."},
-    {"q": "What is the fee?", "a": "Rushabh Sir will share the fee on a call, as it depends on the class and subjects."},
-    {"q": "What are the batch timings?", "a": "Timings depend on the class. Sir will share the batch that fits your child."}
+    {
+      "q": "Which classes and boards do you teach?",
+      "a": "Classes 1 to 10, for CBSE, SSC (State Board) and ICSE."
+    },
+    {
+      "q": "Which subjects do you teach?",
+      "a": "All subjects, with special focus on Maths and English."
+    },
+    {
+      "q": "Which language do you teach in?",
+      "a": "English and Marathi."
+    },
+    {
+      "q": "How many students are in a batch?",
+      "a": "Batches are small, at most 10 students, so every child gets attention."
+    },
+    {
+      "q": "What are the batch timings?",
+      "a": "Batches run between 2 PM and 8 PM. We set the slot around your child's school timing."
+    },
+    {
+      "q": "Where is the academy?",
+      "a": "Bansilal Nagar, Chhatrapati Sambhajinagar, beside Jagruti English School."
+    },
+    {
+      "q": "Can my child attend a demo class?",
+      "a": "Yes. We offer a one-week demo for Rs 199. Share your child's class and board, and Sir will confirm when to start."
+    },
+    {
+      "q": "What is the fee?",
+      "a": "Sir shares the fee after the demo week, once he understands your child's current level, because it depends on the class and what the child needs."
+    },
+    {
+      "q": "How will I know my child's progress?",
+      "a": "Test results are shared with you on WhatsApp as tests happen, including which concepts your child is strong or weak in."
+    },
+    {
+      "q": "When can my child join?",
+      "a": "Admissions are open all year, so your child can join any time."
+    }
   ],
-  "not_offered": ["home tuition", "online classes", "hostel", "classes 11 and 12"]
+  "not_offered": [
+    "home tuition",
+    "online classes",
+    "hostel",
+    "classes 11 and 12"
+  ]
 }
