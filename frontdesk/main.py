@@ -12,6 +12,8 @@ Environment:
   MISSED_CALL_MAP   "<virtual number>:<tenant_id>,..." (Exotel ExoPhone -> client)
   OWNER_OVERRIDE    "<tenant_id>:91XXXXXXXXXX,..." replaces a tenant's owner number, e.g. to
                     run a dry run with your own phone as the owner. Remove it to go live.
+  MODE_OVERRIDE     "<tenant_id>:auto|shadow,..." runs a tenant in another mode without editing
+                    its file, e.g. "vardhaman:auto" to test replies that skip owner approval.
 """
 import logging
 import os
@@ -49,6 +51,19 @@ def apply_owner_overrides(desk: FrontDesk, raw: str) -> None:
             logging.getLogger("frontdesk").warning("owner of %s overridden to ...%s", tenant_id, number[-4:])
 
 
+def apply_mode_overrides(desk: FrontDesk, raw: str) -> None:
+    """MODE_OVERRIDE: switch a tenant between shadow and auto mode (testing / gradual rollout)."""
+    for tenant_id, mode in parse_tenant_map(raw).items():
+        if mode not in ("shadow", "auto"):
+            raise ValueError(f"MODE_OVERRIDE for {tenant_id!r} must be 'shadow' or 'auto', not {mode!r}")
+        hits = [c for c in desk.tenants.values() if c.tenant.id == tenant_id]
+        if not hits:
+            raise ValueError(f"MODE_OVERRIDE names unknown tenant {tenant_id!r}")
+        for ctx in hits:
+            ctx.tenant = ctx.tenant.model_copy(update={"mode": mode})
+            logging.getLogger("frontdesk").warning("mode of %s overridden to %s", tenant_id, mode)
+
+
 def build_app():
     desk = FrontDesk.from_map(
         wa=WhatsAppClient(),
@@ -58,6 +73,7 @@ def build_app():
         mirror=SheetsMirror(),
     )
     apply_owner_overrides(desk, os.environ.get("OWNER_OVERRIDE", ""))
+    apply_mode_overrides(desk, os.environ.get("MODE_OVERRIDE", ""))
     missed = MissedCallHandler(desk, parse_tenant_map(os.environ.get("MISSED_CALL_MAP", "")))
     return create_app(handler=desk.handle, cron=lambda: run_followups(desk), missed_call=missed.handle)
 

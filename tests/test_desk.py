@@ -259,3 +259,18 @@ def test_owner_override(make):
         apply_owner_overrides(desk, "nobody:919999911111")
     with pytest.raises(ValueError):                       # must be 91 + 10 digits
         apply_owner_overrides(desk, "demo-broker:12345")
+
+
+def test_mode_override(make):
+    import os
+    os.environ["FRONTDESK_AUTOSTART"] = "0"
+    from frontdesk.main import apply_mode_overrides
+    desk, wa = make(SeqLLM(out()))
+    apply_mode_overrides(desk, "demo-broker:auto")
+    assert desk.tenants[PNID].tenant.mode == "auto"
+    desk.handle(msg("hi"))
+    assert wa.to(CUST)[-1][2] == "Which area do you prefer?"     # straight to the customer
+    with pytest.raises(ValueError):
+        apply_mode_overrides(desk, "demo-broker:yolo")
+    with pytest.raises(ValueError):
+        apply_mode_overrides(desk, "nobody:auto")
