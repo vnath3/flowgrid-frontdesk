@@ -25,6 +25,7 @@ Recommended: **Railway Hobby** (always-on, volumes, deploys this Dockerfile stra
 | `FRONTDESK_MODEL` | Optional; default `claude-haiku-5-5` |
 | `CRON_TOKEN` | Long random string |
 | `OWNER_OVERRIDE` | Dry runs only: `<tenant_id>:91XXXXXXXXXX` sends that tenant's owner alerts and drafts to your phone. Remove to go live |
+| `MODE_OVERRIDE` | Optional: `<tenant_id>:auto` runs that tenant without owner approval (or `:shadow`). Full walkthrough: `docs/SETUP_LOG.md` |
 | `MISSED_CALL_KEY`, `MISSED_CALL_MAP` | Only once Exotel is set up |
 | `SHEETS_WEBAPP_URL`, `SHEETS_TOKEN` | Optional Google Sheet mirror (`apps-script/Code.gs`) |
 
