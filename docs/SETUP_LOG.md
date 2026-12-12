@@ -120,6 +120,30 @@ code) is logged, with phone numbers cut to the last 4 digits.
 | #3 | `OWNER_OVERRIDE` env |
 | #4 | Logging of inbound messages, decisions and failed sends |
 | #5 | No "free demo" unless the facts say so; `MODE_OVERRIDE` env; this document |
+| #6 | Customer data controls: owner `forget <number>`, customer STOP/START, `RETENTION_DAYS` purge, no customer text in logs |
+
+## Customer data and privacy
+
+Where data lives: one SQLite file on the Railway volume, `/data/frontdesk.db`.
+
+| Table | What it holds |
+|---|---|
+| `conversations` | Per customer: language, extracted fields (name, budget, ...), recent chat history, handoff flag |
+| `messages` | Every message in and out, with time |
+| `pending` | Drafts waiting for (or decided by) the owner |
+| `followups_sent` | Which follow-ups a customer already got |
+| `opted_out` | Only the numbers that sent STOP, so they aren't messaged again |
+
+The Google Sheet mirror (if `SHEETS_WEBAPP_URL` is set) holds a copy of leads; delete rows there by hand.
+Railway logs hold the last 4 digits of numbers, the action taken, and send errors, never message text.
+
+- **Delete one customer:** the owner (or `OWNER_OVERRIDE` phone) sends `forget 91XXXXXXXXXX` to the
+  business number. Everything above for that number is deleted; if they write again they start fresh.
+- **Customer opt-out:** a customer who sends `STOP` (or `unsubscribe`, `बंद`, `बंद करो`) gets one
+  confirmation, their data is deleted, the owner is told, and they get no follow-ups or missed-call
+  templates. `START`, or any new message from them, opts them back in.
+- **Retention:** each run of `/cron/followups` deletes messages, drafts and idle conversations older
+  than `RETENTION_DAYS` (default 90). Needs the hourly cron (open item 2).
 
 ## Open items
 

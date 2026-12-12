@@ -20,24 +20,13 @@ import time
 from dataclasses import dataclass
 
 from frontdesk.desk import FrontDesk, TenantCtx
+from frontdesk.phone import normalize_in  # noqa: F401  (re-exported for callers/tests)
 
 MISSED_CALL_TEMPLATE = os.environ.get("MISSED_CALL_TEMPLATE", "missed_call_reply")
 REPEAT_WINDOW_SECONDS = 6 * 3600        # one WhatsApp per caller per 6 hours
 
 CALLER_KEYS = ("CallFrom", "From", "caller", "from")
 CALLED_KEYS = ("CallTo", "To", "called", "to")
-
-
-def normalize_in(number: str) -> str | None:
-    """Indian mobile -> 91XXXXXXXXXX. Accepts 0XXXXXXXXXX, +91..., 91..., 10 digits."""
-    d = re.sub(r"\D", "", number or "")
-    if len(d) == 11 and d.startswith("0"):
-        d = d[1:]
-    if len(d) == 10:
-        d = "91" + d
-    if len(d) == 12 and d.startswith("91") and d[2] in "6789":
-        return d
-    return None
 
 
 def first(params: dict, keys: tuple[str, ...]) -> str:
@@ -74,6 +63,8 @@ class MissedCallHandler:
         t = ctx.tenant
         if caller == t.owner_whatsapp:
             return "ignored: owner's own call"
+        if self.desk.store.is_opted_out(t.id, caller):
+            return "ignored: caller opted out (STOP)"
         key = (t.id, caller)
         last = self._recent.get(key)
         if last is not None and now - last < REPEAT_WINDOW_SECONDS:

@@ -35,6 +35,10 @@ CREATE TABLE IF NOT EXISTS pending (
   reply_to TEXT, status TEXT, created_at REAL, decided_at REAL,
   note TEXT NOT NULL DEFAULT '', owner_seen INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS opted_out (
+  tenant_id TEXT, customer TEXT, at REAL,
+  PRIMARY KEY (tenant_id, customer)
+);
 CREATE TABLE IF NOT EXISTS followups_sent (
   tenant_id TEXT, customer TEXT, key TEXT, at REAL,
   PRIMARY KEY (tenant_id, customer, key)
@@ -149,6 +153,50 @@ class Store:
             cur = self.db.execute("INSERT OR IGNORE INTO followups_sent VALUES (?,?,?,?)",
                                   (tenant_id, customer, key, time.time()))
             return cur.rowcount == 1
+
+    # privacy: delete, opt-out, retention
+    CUSTOMER_TABLES = ("conversations", "messages", "pending", "followups_sent")
+
+    def forget(self, tenant_id: str, customer: str) -> int:
+        """Delete everything stored about one customer of one tenant. Returns rows deleted."""
+        n = 0
+        with self._lock, self.db:
+            for table in self.CUSTOMER_TABLES:
+                n += self.db.execute(f"DELETE FROM {table} WHERE tenant_id=? AND customer=?",
+                                     (tenant_id, customer)).rowcount
+        return n
+
+    def opt_out(self, tenant_id: str, customer: str) -> None:
+        """STOP: forget the customer, and remember only that this number asked not to be messaged."""
+        self.forget(tenant_id, customer)
+        with self._lock, self.db:
+            self.db.execute("INSERT OR REPLACE INTO opted_out VALUES (?,?,?)", (tenant_id, customer, time.time()))
+
+    def opt_in(self, tenant_id: str, customer: str) -> bool:
+        with self._lock, self.db:
+            return self.db.execute("DELETE FROM opted_out WHERE tenant_id=? AND customer=?",
+                                   (tenant_id, customer)).rowcount == 1
+
+    def is_opted_out(self, tenant_id: str, customer: str) -> bool:
+        return self.db.execute("SELECT 1 FROM opted_out WHERE tenant_id=? AND customer=?",
+                               (tenant_id, customer)).fetchone() is not None
+
+    def purge_older_than(self, days: float, now: float | None = None) -> dict[str, int]:
+        """Retention: drop messages, decided drafts and idle conversations older than `days`."""
+        cutoff = (time.time() if now is None else now) - days * 86400
+        out = {}
+        with self._lock, self.db:
+            out["messages"] = self.db.execute("DELETE FROM messages WHERE at < ?", (cutoff,)).rowcount
+            out["pending"] = self.db.execute(
+                "DELETE FROM pending WHERE COALESCE(decided_at, created_at) < ?", (cutoff,)).rowcount
+            idle = self.db.execute("SELECT tenant_id, customer FROM conversations WHERE updated_at < ?",
+                                   (cutoff,)).fetchall()
+            for r in idle:
+                self.db.execute("DELETE FROM followups_sent WHERE tenant_id=? AND customer=?",
+                                (r["tenant_id"], r["customer"]))
+            out["conversations"] = self.db.execute(
+                "DELETE FROM conversations WHERE updated_at < ?", (cutoff,)).rowcount
+        return out
 
     def conversations(self, tenant_id: str) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM conversations WHERE tenant_id=?", (tenant_id,)).fetchall()

@@ -64,6 +64,12 @@ Environment variables are listed at the top of `frontdesk/main.py`. Run `POST /c
 - Approve a Utility template `missed_call_reply` with one parameter (business name), ideally with a quick-reply button such as "Yes, tell me more". An ordinary phone call doesn't open WhatsApp's 24-hour window, so missed-call replies must be templates.
 - The host must be always on (no cold starts): Meta retries slow webhooks.
 
+## Customer data
+
+The owner can send `forget 91XXXXXXXXXX` to delete a customer. Customers who send STOP are deleted and
+not messaged again until they write. Data older than `RETENTION_DAYS` (default 90) is purged by the
+hourly cron. Details: `docs/SETUP_LOG.md`, "Customer data and privacy".
+
 ## Missed calls (Exotel)
 
 Missed-call flow: Passthru applet (async) first, then Hangup. Passthru URL:
