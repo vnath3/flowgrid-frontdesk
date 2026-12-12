@@ -9,12 +9,14 @@ can be logged and retried without crashing the webhook that triggered it.
 """
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
 
 import httpx
 
 GRAPH_VERSION = os.environ.get("WA_GRAPH_VERSION", "v26.0")
+log = logging.getLogger("frontdesk.whatsapp")
 TIMEOUT_SECONDS = float(os.environ.get("WA_TIMEOUT_SECONDS", "10"))
 
 # Limits from the Cloud API reference for interactive/text messages.
@@ -116,6 +118,13 @@ class WhatsAppClient:
     # ---- internals --------------------------------------------------------
 
     def _post(self, payload: dict) -> SendResult:
+        res = self._post_raw(payload)
+        if not res.ok:
+            to = str(payload.get("to") or "")
+            log.error("WhatsApp %s to ...%s failed: %s", payload.get("type") or payload.get("status"), to[-4:], res.error)
+        return res
+
+    def _post_raw(self, payload: dict) -> SendResult:
         if not self.token or not self.phone_number_id:
             return SendResult(ok=False, error="WhatsApp is not configured (token or phone number id missing)")
         try:
