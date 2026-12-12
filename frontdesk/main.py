@@ -10,6 +10,8 @@ Environment:
   CRON_TOKEN        protects POST /cron/followups
   MISSED_CALL_KEY   secret in the missed-call URL (/missed-call?key=...)
   MISSED_CALL_MAP   "<virtual number>:<tenant_id>,..." (Exotel ExoPhone -> client)
+  OWNER_OVERRIDE    "<tenant_id>:91XXXXXXXXXX,..." replaces a tenant's owner number, e.g. to
+                    run a dry run with your own phone as the owner. Remove it to go live.
 """
 import logging
 import os
@@ -36,6 +38,17 @@ def parse_tenant_map(raw: str) -> dict[str, str]:
     return out
 
 
+def apply_owner_overrides(desk: FrontDesk, raw: str) -> None:
+    """OWNER_OVERRIDE: point a tenant's owner alerts at another number (testing / dry runs)."""
+    for tenant_id, number in parse_tenant_map(raw).items():
+        hits = [c for c in desk.tenants.values() if c.tenant.id == tenant_id]
+        if not hits:
+            raise ValueError(f"OWNER_OVERRIDE names unknown tenant {tenant_id!r}")
+        for ctx in hits:
+            ctx.tenant = type(ctx.tenant).model_validate({**ctx.tenant.model_dump(), "owner_whatsapp": number})
+            logging.getLogger("frontdesk").warning("owner of %s overridden to ...%s", tenant_id, number[-4:])
+
+
 def build_app():
     desk = FrontDesk.from_map(
         wa=WhatsAppClient(),
@@ -44,6 +57,7 @@ def build_app():
         pnid_to_tenant=parse_tenant_map(os.environ.get("TENANT_MAP", "")),
         mirror=SheetsMirror(),
     )
+    apply_owner_overrides(desk, os.environ.get("OWNER_OVERRIDE", ""))
     missed = MissedCallHandler(desk, parse_tenant_map(os.environ.get("MISSED_CALL_MAP", "")))
     return create_app(handler=desk.handle, cron=lambda: run_followups(desk), missed_call=missed.handle)
 

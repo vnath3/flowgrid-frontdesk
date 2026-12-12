@@ -24,6 +24,7 @@ Recommended: **Railway Hobby** (always-on, volumes, deploys this Dockerfile stra
 | `ANTHROPIC_API_KEY` | From console.anthropic.com |
 | `FRONTDESK_MODEL` | Optional; default `claude-haiku-5-5` |
 | `CRON_TOKEN` | Long random string |
+| `OWNER_OVERRIDE` | Dry runs only: `<tenant_id>:91XXXXXXXXXX` sends that tenant's owner alerts and drafts to your phone. Remove to go live |
 | `MISSED_CALL_KEY`, `MISSED_CALL_MAP` | Only once Exotel is set up |
 | `SHEETS_WEBAPP_URL`, `SHEETS_TOKEN` | Optional Google Sheet mirror (`apps-script/Code.gs`) |
 

@@ -244,3 +244,18 @@ def test_edit_only_catches_one_message(make):
     desk.handle(msg("Namaste!", frm=OWNER))
     desk.handle(msg("unrelated", frm=OWNER))
     assert [s[2] for s in wa.to(CUST)] == ["Namaste!"]
+
+
+def test_owner_override(make):
+    import os
+    os.environ["FRONTDESK_AUTOSTART"] = "0"
+    from frontdesk.main import apply_owner_overrides
+    desk, wa = make(SeqLLM(out()))
+    apply_owner_overrides(desk, "demo-broker:919999911111")
+    assert desk.tenants[PNID].tenant.owner_whatsapp == "919999911111"
+    desk.handle(msg("hi"))
+    assert any(s[1] == "919999911111" for s in wa.sent) and not wa.to(OWNER)
+    with pytest.raises(ValueError):
+        apply_owner_overrides(desk, "nobody:919999911111")
+    with pytest.raises(ValueError):                       # must be 91 + 10 digits
+        apply_owner_overrides(desk, "demo-broker:12345")
