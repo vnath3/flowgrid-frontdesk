@@ -1,0 +1,28 @@
+{
+  "_todo": "DRAFT from the public website (va-academy.netlify.app). Vivek to confirm with Rushabh Sir: owner WhatsApp number, batch timings, address line, and whether fees may be quoted. Stays in shadow mode.",
+  "id": "vardhaman",
+  "business_name": "Vardhaman Academy",
+  "vertical": "coaching",
+  "city": "Chhatrapati Sambhajinagar",
+  "owner_name": "Rushabh Sir",
+  "owner_whatsapp": "918830499339",
+  "languages": ["en", "mr", "hi"],
+  "mode": "shadow",
+  "facts": [
+    "Vardhaman Academy offers small-batch tuition for Classes 1 to 10.",
+    "Boards: CBSE, SSC (Maharashtra State Board) and ICSE.",
+    "Teaching is in English and Marathi.",
+    "Located in Bansilal Nagar, Chhatrapati Sambhajinagar.",
+    "Rushabh Sir teaches, with a focus on understanding, confidence and the freedom to ask questions.",
+    "Parents can book a demo class before joining."
+  ],
+  "faq": [
+    {"q": "Which classes and boards do you teach?", "a": "Classes 1 to 10, for CBSE, SSC (State Board) and ICSE."},
+    {"q": "Which language do you teach in?", "a": "English and Marathi."},
+    {"q": "Where is the academy?", "a": "Bansilal Nagar, Chhatrapati Sambhajinagar. Sir will share the exact location on WhatsApp."},
+    {"q": "Can my child attend a demo class?", "a": "Yes. Share the class and board, and Sir will confirm a demo class time."},
+    {"q": "What is the fee?", "a": "Rushabh Sir will share the fee on a call, as it depends on the class and subjects."},
+    {"q": "What are the batch timings?", "a": "Timings depend on the class. Sir will share the batch that fits your child."}
+  ],
+  "not_offered": ["home tuition", "online classes", "hostel", "classes 11 and 12"]
+}
