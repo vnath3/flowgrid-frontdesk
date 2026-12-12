@@ -1,11 +1,11 @@
 {
-  "_todo": "Facts confirmed by Vivek on 2026-12-12 (from Rushabh Sir). Owner number is set in Railway via OWNER_OVERRIDE, not in this public file.",
+  "_todo": "Facts confirmed by Vivek on 2026-12-12 (from Rushabh Sir). owner_whatsapp is a dummy: the real owner number is set in Railway via OWNER_OVERRIDE=vardhaman:91XXXXXXXXXX, never in this public file. Without OWNER_OVERRIDE, owner alerts fail.",
   "id": "vardhaman",
   "business_name": "Vardhaman Academy",
   "vertical": "coaching",
   "city": "Chhatrapati Sambhajinagar",
   "owner_name": "Rushabh Sir",
-  "owner_whatsapp": "918830499339",
+  "owner_whatsapp": "910000000000",
   "languages": [
     "en",
     "mr",
